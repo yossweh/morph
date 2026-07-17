@@ -173,9 +173,12 @@ func L2NodeMain(ctx *cli.Context) error {
 		go ms.Start()
 	case derivationCfg.VerifyMode == derivation.VerifyModeLayer1:
 		nodeConfig.Logger.Info("layer1 verify mode: tendermint not started")
-		// Other modes inherit /metrics from tendermint; layer1 has to bring
-		// its own listener up on the same address.
-		startMetricsServer(tmCfg.Instrumentation.PrometheusListenAddr, nodeConfig.Logger)
+		// Other modes inherit /metrics from tendermint; layer1 has to bring its
+		// own listener up. Default to the Tendermint [instrumentation] address
+		// from config.toml, but let --metrics-hostname / --metrics-port (or the
+		// METRICS_HOSTNAME / METRICS_PORT env vars) override it -- restoring the
+		// pre-#966 CLI/env configurability for validator metrics.
+		startMetricsServer(resolveValidatorMetricsAddr(ctx, tmCfg.Instrumentation.PrometheusListenAddr), nodeConfig.Logger)
 	default:
 		// Convert typed nil (*HAService)(nil) to untyped nil interface to avoid
 		// Go's nil interface gotcha: a typed nil satisfies (ha != nil) checks.
@@ -407,6 +410,27 @@ func initL1SequencerComponents(
 	}
 
 	return tracker, verifier, signer, nil
+}
+
+// defaultMetricsPort mirrors the historical --metrics-port default so that
+// supplying only --metrics-hostname still yields a complete address.
+const defaultMetricsPort = 26660
+
+// resolveValidatorMetricsAddr returns the address the layer1 validator metrics
+// server binds to. The Tendermint [instrumentation] prometheus_listen_addr from
+// config.toml is the default; an explicit --metrics-hostname / --metrics-port
+// (or METRICS_HOSTNAME / METRICS_PORT) overrides it. The flags carry no default
+// value, so an empty host and zero port mean "not set" and the fallback is kept.
+func resolveValidatorMetricsAddr(ctx *cli.Context, fallback string) string {
+	host := ctx.GlobalString(flags.MetricsHostname.Name)
+	port := ctx.GlobalUint64(flags.MetricsPort.Name)
+	if host == "" && port == 0 {
+		return fallback
+	}
+	if port == 0 {
+		port = defaultMetricsPort
+	}
+	return fmt.Sprintf("%s:%d", host, port)
 }
 
 func startMetricsServer(addr string, logger tmlog.Logger) {

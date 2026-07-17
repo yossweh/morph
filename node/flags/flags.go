@@ -344,6 +344,21 @@ var (
 		Usage:  "Compress determines if the rotated log files should be compressed using gzip. The default is not to perform compression. It is used only when log.filename is provided.",
 		EnvVar: prefixEnvVar("LOG_COMPRESS"),
 	}
+
+	// metrics -- override for the validator metrics server address. Left without
+	// defaults on purpose: when unset the node keeps using the Tendermint
+	// [instrumentation] prometheus_listen_addr from config.toml. Only consulted
+	// in layer1 verify mode (the path that serves its own /metrics listener).
+	MetricsHostname = cli.StringFlag{
+		Name:   "metrics-hostname",
+		Usage:  "Hostname the validator metrics server binds to. Overrides [instrumentation] prometheus_listen_addr from config.toml when set (layer1 verify mode only).",
+		EnvVar: prefixEnvVar("METRICS_HOSTNAME"),
+	}
+	MetricsPort = cli.Uint64Flag{
+		Name:   "metrics-port",
+		Usage:  "Port the validator metrics server binds to. Overrides [instrumentation] prometheus_listen_addr from config.toml when set (layer1 verify mode only).",
+		EnvVar: prefixEnvVar("METRICS_PORT"),
+	}
 )
 
 var Flags = []cli.Flag{
@@ -412,4 +427,8 @@ var Flags = []cli.Flag{
 	LogFileMaxSize,
 	LogFileMaxAge,
 	LogCompress,
+
+	// metrics
+	MetricsHostname,
+	MetricsPort,
 }
